@@ -170,7 +170,7 @@ def create_dashboard():
         if f.endswith(('.csv', '.xlsx', '.xls'))
     ]) if os.path.exists(data_dir) else []
 
-    with gr.Blocks(theme=gr.themes.Soft(), title="BI Dashboard") as demo:
+            with gr.Blocks(title="BI Dashboard") as demo:
         gr.Markdown("# Business Intelligence Dashboard")
         df_state = gr.State(value=None)
 
@@ -349,4 +349,4 @@ def create_dashboard():
 
 if __name__ == "__main__":
     demo = create_dashboard()
-    demo.launch()
+    demo.launch(theme=gr.themes.Soft())
