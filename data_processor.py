@@ -39,7 +39,7 @@ def basic_clean(df):
 
 
 def get_summary(df):
-    """Return a plain-text summary: shape, columns, dtypes, nulls."""
+    """Return a rich plain-text summary report of the DataFrame."""
     if df is None:
         return "No data loaded."
 
@@ -48,21 +48,66 @@ def get_summary(df):
         if s.startswith('datetime'): return 'datetime'
         if s.startswith('float'):    return 'float'
         if s.startswith('int'):      return 'int'
-        if s.startswith('object'):   return 'str'
+        if s.startswith('object'):   return 'text'
         return s[:8]
 
-    col_w = max(len(c) for c in df.columns) + 2
-    lines = [
-        f"Rows: {df.shape[0]:,}   Columns: {df.shape[1]}",
+    num_cols = df.select_dtypes(include='number').columns.tolist()
+    cat_cols = df.select_dtypes(include=['object','category']).columns.tolist()
+    date_cols = [c for c in df.columns if 'date' in c.lower() or 'time' in c.lower()]
+    total_missing = df.isnull().sum().sum()
+    dup_rows = df.duplicated().sum()
+
+    lines = []
+
+    # ── Header ──────────────────────────────────────────────────────────
+    lines += [
+        "=" * 55,
+        "           DATASET SUMMARY REPORT",
+        "=" * 55,
         "",
-        f"{'Column':{col_w}} {'Dtype':<10} {'Non-Null':>10} {'Nulls':>7}",
-        "-" * (col_w + 30),
+        f"  Total Rows       : {df.shape[0]:,}",
+        f"  Total Columns    : {df.shape[1]}",
+        f"  Numeric Columns  : {len(num_cols)}",
+        f"  Text Columns     : {len(cat_cols)}",
+        f"  Date Columns     : {len(date_cols)}",
+        f"  Missing Values   : {total_missing} {'✓ Clean!' if total_missing == 0 else '⚠ Needs attention'}",
+        f"  Duplicate Rows   : {dup_rows} {'✓ None' if dup_rows == 0 else '⚠ Found'}",
+        "",
+    ]
+
+    # ── Column details ───────────────────────────────────────────────────
+    col_w = max(len(c) for c in df.columns) + 2
+    lines += [
+        "-" * 55,
+        f"  {'COLUMN':{col_w}} {'TYPE':<10} {'NULLS':>6}  SAMPLE VALUES",
+        "-" * 55,
     ]
     for col in df.columns:
-        lines.append(
-            f"{col:{col_w}} {short_dtype(df[col].dtype):<10}"
-            f" {df[col].count():>10,} {df[col].isnull().sum():>7}"
-        )
+        nulls = df[col].isnull().sum()
+        dtype = short_dtype(df[col].dtype)
+        # get 2 sample values
+        samples = df[col].dropna().unique()[:2]
+        sample_str = ', '.join(str(s)[:15] for s in samples)
+        null_str = str(nulls) if nulls > 0 else '-'
+        lines.append(f"  {col:{col_w}} {dtype:<10} {null_str:>6}  {sample_str}")
+
+    # ── Quick stats for numeric cols ─────────────────────────────────────
+    if num_cols:
+        lines += [
+            "",
+            "-" * 55,
+            "  NUMERIC COLUMN QUICK STATS",
+            "-" * 55,
+            f"  {'COLUMN':{col_w}} {'MIN':>10} {'MAX':>12} {'MEAN':>12}",
+            "-" * 55,
+        ]
+        for col in num_cols:
+            mn  = df[col].min()
+            mx  = df[col].max()
+            avg = df[col].mean()
+            lines.append(f"  {col:{col_w}} {mn:>10.1f} {mx:>12.1f} {avg:>12.1f}")
+
+    lines += ["", "=" * 55]
     return "\n".join(lines)
 
 
