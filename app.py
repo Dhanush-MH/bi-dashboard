@@ -11,37 +11,107 @@ from visualizations import (
     category_chart, scatter_chart, correlation_heatmap,
 )
 from insights import generate_all_insights
-from utils import (
-    export_csv, export_chart,
-    get_numeric_cols, get_categorical_cols, get_date_cols,
-)
+from utils import export_csv, export_chart, get_numeric_cols, get_categorical_cols, get_date_cols
 
+# ── CSS ───────────────────────────────────────────────────────────────────────
 
-# ── Tab 1 helpers ─────────────────────────────────────────────────────────────
+CSS = """
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+* { font-family: 'Inter', sans-serif !important; }
+
+h3 { font-size: 1.05rem !important; font-weight: 700 !important;
+     color: #4f46e5 !important; margin: 20px 0 8px !important;
+     padding-left: 10px !important;
+     border-left: 4px solid #6366f1 !important; }
+
+h4 { font-size: 0.95rem !important; font-weight: 600 !important;
+     color: #6366f1 !important; margin: 14px 0 6px !important; }
+
+.tab-nav button { font-weight: 600 !important; font-size: 0.9rem !important;
+                  padding: 10px 18px !important; }
+.tab-nav button.selected { border-bottom: 3px solid #6366f1 !important;
+                            color: #6366f1 !important; }
+
+.primary-btn button { background: linear-gradient(135deg,#6366f1,#8b5cf6) !important;
+                      color:#fff !important; font-weight:700 !important;
+                      border-radius:10px !important; border:none !important;
+                      box-shadow:0 4px 15px rgba(99,102,241,0.4) !important; }
+.secondary-btn button { background: linear-gradient(135deg,#0ea5e9,#38bdf8) !important;
+                        color:#fff !important; font-weight:700 !important;
+                        border-radius:10px !important; border:none !important;
+                        box-shadow:0 4px 15px rgba(14,165,233,0.35) !important; }
+.danger-btn button { background: linear-gradient(135deg,#f43f5e,#fb7185) !important;
+                     color:#fff !important; font-weight:700 !important;
+                     border-radius:10px !important; border:none !important;
+                     box-shadow:0 4px 15px rgba(244,63,94,0.35) !important; }
+.success-btn button { background: linear-gradient(135deg,#10b981,#34d399) !important;
+                      color:#fff !important; font-weight:700 !important;
+                      border-radius:10px !important; border:none !important;
+                      box-shadow:0 4px 15px rgba(16,185,129,0.35) !important; }
+
+label { font-weight:600 !important; color:#374151 !important; font-size:0.88rem !important; }
+.gradio-container { max-width:1200px !important; margin:0 auto !important; }
+
+textarea, input[type=text], input[type=number] {
+    border-radius:8px !important; border:1.5px solid #e5e7eb !important; }
+textarea:focus, input:focus {
+    border-color:#6366f1 !important;
+    box-shadow:0 0 0 3px rgba(99,102,241,0.15) !important; }
+
+.summary-box textarea {
+    font-family:'Courier New',monospace !important;
+    font-size:12.5px !important; line-height:1.85 !important;
+    background:#0f172a !important; color:#e2e8f0 !important;
+    border-radius:10px !important; padding:18px !important; }
+
+.upload-box { border:2px dashed #6366f1 !important;
+              border-radius:12px !important; background:#f5f3ff !important; }
+
+footer { display:none !important; }
+"""
+
+# ── Loaders ───────────────────────────────────────────────────────────────────
+
+def load_uploaded_file(file):
+    if file is None:
+        return None, "⚠️ Please upload a file first.", "", pd.DataFrame()
+    df, msg = load_data(file)
+    if df is None:
+        return None, f"❌ {msg}", "", pd.DataFrame()
+    return df, f"✅ {msg}", get_summary(df), df.head(50)
+
 
 def load_sample(filename):
-    """Load a file from the data/ folder without browser upload."""
     if not filename:
-        return None, "No file selected.", "", gr.update(), gr.update(), gr.update(), pd.DataFrame()
+        return None, "⚠️ Please select a sample file.", "", pd.DataFrame()
     import types
     data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
     fake = types.SimpleNamespace(name=os.path.join(data_dir, filename))
     df, msg = load_data(fake)
     if df is None:
-        return None, msg, "", gr.update(), gr.update(), gr.update(), pd.DataFrame()
+        return None, f"❌ {msg}", "", pd.DataFrame()
+    return df, f"✅ {msg}", get_summary(df), df.head(50)
+
+
+def refresh_dropdowns(df):
+    if df is None:
+        return (gr.update(choices=[]),) * 14
+    nc = get_numeric_cols(df)
+    cc = get_categorical_cols(df)
+    dc = get_date_cols(df)
     return (
-        df, msg, get_summary(df),
-        gr.update(choices=get_numeric_cols(df)),
-        gr.update(choices=get_categorical_cols(df)),
-        gr.update(choices=get_date_cols(df)),
-        df.head(50),
+        gr.update(choices=nc), gr.update(choices=cc), gr.update(choices=dc),
+        gr.update(choices=dc), gr.update(choices=nc),
+        gr.update(choices=nc),
+        gr.update(choices=cc), gr.update(choices=nc),
+        gr.update(choices=nc), gr.update(choices=nc),
+        gr.update(choices=nc), gr.update(choices=dc),
+        gr.update(choices=cc), gr.update(choices=nc),
     )
 
 
-# ── Tab 2 helpers ─────────────────────────────────────────────────────────────
-
-def handle_profile(df):
-    """Generate statistics for all column types."""
+def handle_stats(df):
     if df is None:
         return pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
     p = profile_data(df)
@@ -49,10 +119,7 @@ def handle_profile(df):
     return p['numeric_stats'].reset_index(), cat_sample, p['missing'], p['correlation'].reset_index()
 
 
-# ── Tab 3 helpers ─────────────────────────────────────────────────────────────
-
-def update_filter_controls(df, num_col, cat_col):
-    """Refresh min/max and category choices when column selection changes."""
+def update_num_range(df, num_col, cat_col):
     ranges, uniques = get_column_ranges(df) if df is not None else ({}, {})
     min_upd = gr.update()
     max_upd = gr.update()
@@ -67,9 +134,8 @@ def update_filter_controls(df, num_col, cat_col):
 
 
 def handle_filter(df, num_col, num_min, num_max, cat_col, cat_vals, date_col, date_start, date_end):
-    """Apply numeric, categorical, and date filters to the DataFrame."""
     if df is None:
-        return pd.DataFrame(), "No data loaded."
+        return pd.DataFrame(), "⚠️ Load a dataset first."
     filters = {}
     if num_col and num_min is not None and num_max is not None:
         filters[num_col] = (float(num_min), float(num_max))
@@ -78,286 +144,304 @@ def handle_filter(df, num_col, num_min, num_max, cat_col, cat_vals, date_col, da
     if date_col and date_start and date_end:
         filters[date_col] = ('date', date_start, date_end)
     filtered = apply_filters(df, filters)
-    msg = f"Showing {len(filtered):,} of {len(df):,} rows"
-    return filtered.head(500), msg
+    return filtered.head(500), f"✅ Showing {len(filtered):,} of {len(df):,} rows"
 
 
-# ── Tab 4 helpers ─────────────────────────────────────────────────────────────
-
-def handle_timeseries(df, date_col, val_col):
-    """Plot time series chart."""
-    if df is None or not date_col or not val_col:
-        return None
-    return time_series_chart(df, date_col, val_col)
-
-
-def handle_distribution(df, col, chart_type):
-    """Plot histogram or box plot."""
-    if df is None or not col:
-        return None
-    return distribution_chart(df, col, chart_type)
-
-
-def handle_category(df, cat_col, val_col, agg):
-    """Plot category bar chart with aggregation."""
-    if df is None or not cat_col or not val_col:
-        return None
-    return category_chart(df, cat_col, val_col, agg)
-
-
-def handle_scatter(df, x_col, y_col):
-    """Plot scatter chart."""
-    if df is None or not x_col or not y_col:
-        return None
-    return scatter_chart(df, x_col, y_col)
-
-
-def handle_heatmap(df):
-    """Plot correlation heatmap."""
-    if df is None:
-        return None
-    return correlation_heatmap(df)
-
-
-# ── Tab 5 helpers ─────────────────────────────────────────────────────────────
-
-def handle_insights(df, val_col, date_col, n):
-    """Generate top/bottom performers, anomalies, and trend summary."""
-    if df is None or not val_col:
-        return pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), "Select a numeric column."
-    top, bottom, anomalies, trend = generate_all_insights(df, val_col, date_col, int(n))
-    return top, bottom, anomalies, trend
-
-
-# ── Tab 6 helpers ─────────────────────────────────────────────────────────────
-
-def handle_export_csv(df):
-    """Export DataFrame to CSV."""
-    if df is None:
-        return None
-    return export_csv(df)
-
-
-def handle_export_chart(df, cat_col, val_col, agg):
-    """Export category chart as PNG or HTML."""
-    if df is None or not cat_col or not val_col:
-        return None
-    fig = category_chart(df, cat_col, val_col, agg)
-    return export_chart(fig)
-
-
-# ── Shared dropdown refresh ───────────────────────────────────────────────────
-
-def refresh_all_dropdowns(df):
-    """Update all tab dropdowns after a dataset is loaded."""
-    if df is None:
-        return (gr.update(choices=[]),) * 14
-    nc = get_numeric_cols(df)
-    cc = get_categorical_cols(df)
-    dc = get_date_cols(df)
-    return (
-        gr.update(choices=nc),
-        gr.update(choices=cc),
-        gr.update(choices=dc),
-        gr.update(choices=dc),
-        gr.update(choices=nc),
-        gr.update(choices=nc),
-        gr.update(choices=cc),
-        gr.update(choices=nc),
-        gr.update(choices=nc),
-        gr.update(choices=nc),
-        gr.update(choices=nc),
-        gr.update(choices=dc),
-        gr.update(choices=cc),
-        gr.update(choices=nc),
-    )
-
-
-# ── Build UI ──────────────────────────────────────────────────────────────────
+# ── UI ────────────────────────────────────────────────────────────────────────
 
 def create_dashboard():
-    """Create and return the Gradio Blocks dashboard."""
     data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
     sample_files = sorted([
         f for f in os.listdir(data_dir)
         if f.endswith(('.csv', '.xlsx', '.xls'))
     ]) if os.path.exists(data_dir) else []
 
-    with gr.Blocks(title="BI Dashboard") as demo:
-        gr.Markdown("# Business Intelligence Dashboard")
+    with gr.Blocks(css=CSS, title="BI Dashboard") as demo:
+
+        gr.HTML("""
+        <div style="
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 40%, #4f46e5 70%, #7c3aed 100%);
+            padding: 28px 36px;
+            border-radius: 16px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            box-shadow: 0 8px 32px rgba(79,70,229,0.4);
+        ">
+            <!-- Logo mark -->
+            <div style="flex-shrink:0;">
+                <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <!-- Outer ring -->
+                    <circle cx="32" cy="32" r="30" stroke="rgba(255,255,255,0.15)" stroke-width="2"/>
+                    <!-- Bar chart bars -->
+                    <rect x="10" y="38" width="8" height="14" rx="2" fill="#a5b4fc"/>
+                    <rect x="22" y="28" width="8" height="24" rx="2" fill="#818cf8"/>
+                    <rect x="34" y="20" width="8" height="32" rx="2" fill="#6366f1"/>
+                    <rect x="46" y="30" width="8" height="22" rx="2" fill="#4f46e5"/>
+                    <!-- Trend line -->
+                    <polyline points="14,36 26,26 38,18 50,28"
+                        stroke="#f0abfc" stroke-width="2.5"
+                        stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                    <!-- Trend dots -->
+                    <circle cx="14" cy="36" r="3" fill="#f0abfc"/>
+                    <circle cx="26" cy="26" r="3" fill="#f0abfc"/>
+                    <circle cx="38" cy="18" r="3" fill="#f0abfc"/>
+                    <circle cx="50" cy="28" r="3" fill="#f0abfc"/>
+                </svg>
+            </div>
+            <!-- Text block -->
+            <div>
+                <div style="
+                    font-family: 'Inter', sans-serif;
+                    font-size: 1.9rem;
+                    font-weight: 800;
+                    color: #ffffff;
+                    letter-spacing: -0.5px;
+                    line-height: 1.1;
+                ">Business Intelligence Dashboard</div>
+                <div style="
+                    font-family: 'Inter', sans-serif;
+                    font-size: 0.95rem;
+                    color: #c7d2fe;
+                    margin-top: 6px;
+                    font-weight: 400;
+                    letter-spacing: 0.3px;
+                ">
+                    Upload · Explore · Visualize · Export
+                </div>
+                <div style="
+                    display: flex;
+                    gap: 10px;
+                    margin-top: 12px;
+                ">
+                    <span style="background:rgba(255,255,255,0.15);color:#e0e7ff;
+                                 padding:3px 10px;border-radius:20px;font-size:0.75rem;
+                                 font-weight:600;letter-spacing:0.5px;">ANALYTICS</span>
+                    <span style="background:rgba(255,255,255,0.15);color:#e0e7ff;
+                                 padding:3px 10px;border-radius:20px;font-size:0.75rem;
+                                 font-weight:600;letter-spacing:0.5px;">DATA SCIENCE</span>
+                    <span style="background:rgba(255,255,255,0.15);color:#e0e7ff;
+                                 padding:3px 10px;border-radius:20px;font-size:0.75rem;
+                                 font-weight:600;letter-spacing:0.5px;">INSIGHTS</span>
+                </div>
+            </div>
+        </div>
+        """)
+
         df_state = gr.State(value=None)
 
-        # ── Tab 1: Data Upload ────────────────────────────────────────────
-        with gr.Tab("Data Upload"):
-            sample_picker = gr.Dropdown(
-                label="Choose a dataset from the data/ folder",
-                choices=sample_files,
-                value=sample_files[0] if sample_files else None,
+        # ── Tab 1 ─────────────────────────────────────────────────────────
+        with gr.Tab("📁  Upload Data"):
+            gr.Markdown("### Upload Your Dataset")
+            file_upload = gr.File(
+                label="📂  Drag & drop or click to upload a CSV / Excel file",
+                file_types=[".csv", ".xlsx", ".xls"],
+                elem_classes=["upload-box"],
             )
-            load_btn     = gr.Button("Load Dataset", variant="primary")
-            upload_status = gr.Textbox(label="Status", interactive=False)
-            summary_box   = gr.Textbox(label="Dataset summary", lines=14, interactive=False)
-            preview_table = gr.Dataframe(label="Data preview (first 50 rows)", wrap=True)
-
-        # ── Tab 2: Statistics ─────────────────────────────────────────────
-        with gr.Tab("Statistics"):
-            stats_btn = gr.Button("Generate statistics", variant="primary")
-            gr.Markdown("### Numeric statistics")
-            numeric_table = gr.Dataframe(label="Numeric columns")
-            gr.Markdown("### Categorical sample")
-            cat_table     = gr.Dataframe(label="Categorical")
-            gr.Markdown("### Missing values")
-            missing_table = gr.Dataframe(label="Missing value report")
-            gr.Markdown("### Correlation matrix")
-            corr_table    = gr.Dataframe(label="Correlation matrix")
-
-        # ── Tab 3: Filter & Explore ───────────────────────────────────────
-        with gr.Tab("Filter & Explore"):
-            gr.Markdown("### Numeric filter")
             with gr.Row():
-                filter_num_col = gr.Dropdown(label="Numeric column", choices=[])
-                num_min        = gr.Number(label="Min value", value=0)
-                num_max        = gr.Number(label="Max value", value=100)
+                upload_btn = gr.Button("🚀  Load My File", variant="primary",
+                                       size="lg", elem_classes=["primary-btn"])
 
-            gr.Markdown("### Categorical filter")
+            gr.Markdown("### — or choose a built-in sample —")
             with gr.Row():
-                filter_cat_col = gr.Dropdown(label="Categorical column", choices=[])
-                cat_vals       = gr.Dropdown(label="Select values", choices=[], multiselect=True)
+                sample_picker = gr.Dropdown(
+                    choices=sample_files,
+                    value=sample_files[0] if sample_files else None,
+                    label="📋  Sample datasets",
+                    scale=4,
+                )
+                sample_btn = gr.Button("📥  Load Sample", variant="secondary",
+                                       elem_classes=["secondary-btn"], scale=1)
 
-            gr.Markdown("### Date filter")
-            with gr.Row():
-                filter_date_col = gr.Dropdown(label="Date column", choices=[])
-                date_start      = gr.Textbox(label="From (YYYY-MM-DD)", placeholder="2009-12-01")
-                date_end        = gr.Textbox(label="To   (YYYY-MM-DD)", placeholder="2010-12-31")
+            gr.Markdown("### Status")
+            status_box = gr.Textbox(interactive=False, show_label=False,
+                                    placeholder="Status will appear here after loading...")
 
-            filter_btn     = gr.Button("Apply filters", variant="primary")
-            filter_status  = gr.Textbox(label="Row count", interactive=False)
-            filtered_table = gr.Dataframe(label="Filtered data (first 500 rows)", wrap=True)
-
-            filter_num_col.change(
-                fn=update_filter_controls,
-                inputs=[df_state, filter_num_col, filter_cat_col],
-                outputs=[num_min, num_max, cat_vals],
-            )
-            filter_cat_col.change(
-                fn=update_filter_controls,
-                inputs=[df_state, filter_num_col, filter_cat_col],
-                outputs=[num_min, num_max, cat_vals],
-            )
-            filter_btn.click(
-                fn=handle_filter,
-                inputs=[df_state, filter_num_col, num_min, num_max,
-                        filter_cat_col, cat_vals,
-                        filter_date_col, date_start, date_end],
-                outputs=[filtered_table, filter_status],
+            gr.Markdown("### Dataset Overview")
+            summary_box = gr.Textbox(
+                lines=13, interactive=False, show_label=False,
+                elem_classes=["summary-box"],
+                placeholder="Dataset summary will appear here...",
             )
 
-        # ── Tab 4: Visualizations ─────────────────────────────────────────
-        with gr.Tab("Visualizations"):
-            gr.Markdown("### Time series")
+            gr.Markdown("### Data Preview")
             with gr.Row():
-                ts_date = gr.Dropdown(label="Date column", choices=[])
-                ts_val  = gr.Dropdown(label="Value column", choices=[])
-            ts_btn  = gr.Button("Plot time series")
-            ts_plot = gr.Plot()
-            ts_btn.click(handle_timeseries, [df_state, ts_date, ts_val], ts_plot)
+                preview_n = gr.Slider(label="Number of rows to preview", minimum=5, maximum=100, value=50, step=5)
+                preview_pos = gr.Radio(["First N rows", "Last N rows"], value="First N rows", label="Show")
+            preview_table = gr.Dataframe(wrap=True, show_label=False)
+            preview_btn = gr.Button("🔄 Refresh Preview", elem_classes=["secondary-btn"])
 
-            gr.Markdown("### Distribution")
-            with gr.Row():
-                dist_col  = gr.Dropdown(label="Numeric column", choices=[])
-                dist_type = gr.Radio(["histogram", "box"], value="histogram", label="Chart type")
-            dist_btn  = gr.Button("Plot distribution")
-            dist_plot = gr.Plot()
-            dist_btn.click(handle_distribution, [df_state, dist_col, dist_type], dist_plot)
+            def refresh_preview(df, n, pos):
+                if df is None:
+                    return pd.DataFrame()
+                return df.head(int(n)) if pos == "First N rows" else df.tail(int(n))
 
-            gr.Markdown("### Category analysis")
-            with gr.Row():
-                cat_col_v = gr.Dropdown(label="Category column", choices=[])
-                cat_val_v = gr.Dropdown(label="Value column",    choices=[])
-                cat_agg   = gr.Radio(["sum", "mean", "count", "median"], value="sum", label="Aggregation")
-            cat_btn  = gr.Button("Plot category chart")
-            cat_plot = gr.Plot()
-            cat_btn.click(handle_category, [df_state, cat_col_v, cat_val_v, cat_agg], cat_plot)
+            preview_btn.click(refresh_preview, [df_state, preview_n, preview_pos], preview_table)
 
-            gr.Markdown("### Scatter / Correlation heatmap")
-            with gr.Row():
-                sc_x = gr.Dropdown(label="X column", choices=[])
-                sc_y = gr.Dropdown(label="Y column", choices=[])
-            with gr.Row():
-                sc_btn   = gr.Button("Plot scatter")
-                heat_btn = gr.Button("Plot correlation heatmap")
-            sc_plot = gr.Plot()
-            sc_btn.click(handle_scatter,   [df_state, sc_x, sc_y], sc_plot)
-            heat_btn.click(handle_heatmap, [df_state],              sc_plot)
+        # ── Tab 2 ─────────────────────────────────────────────────────────
+        with gr.Tab("📈  Statistics"):
+            gr.Markdown("### Statistical Profile")
+            gr.Markdown("Click below to generate a full statistical analysis of your loaded dataset.")
+            stats_btn = gr.Button("📊  Generate Full Statistics", variant="primary",
+                                  size="lg", elem_classes=["primary-btn"])
+            gr.Markdown("### Numeric Columns")
+            numeric_table = gr.Dataframe(show_label=False)
+            gr.Markdown("### Top Category Values")
+            cat_table     = gr.Dataframe(show_label=False)
+            gr.Markdown("### Missing Value Report")
+            missing_table = gr.Dataframe(show_label=False)
+            gr.Markdown("### Correlation Matrix")
+            corr_table    = gr.Dataframe(show_label=False)
 
-        # ── Tab 5: Insights ───────────────────────────────────────────────
-        with gr.Tab("Insights"):
+        # ── Tab 3 ─────────────────────────────────────────────────────────
+        with gr.Tab("🔍  Filter & Explore"):
+            gr.Markdown("### Filter Your Data")
+            gr.Markdown("Set filters below and click **Apply** to narrow down the dataset.")
+
+            gr.Markdown("#### Numeric Range Filter")
             with gr.Row():
-                ins_val  = gr.Dropdown(label="Numeric column", choices=[])
-                ins_date = gr.Dropdown(label="Date column (optional)", choices=[])
+                filter_num_col = gr.Dropdown(label="Column", choices=[], scale=2)
+                num_min        = gr.Number(label="Min value", value=0, scale=1)
+                num_max        = gr.Number(label="Max value", value=100, scale=1)
+
+            gr.Markdown("#### Category Filter")
+            with gr.Row():
+                filter_cat_col = gr.Dropdown(label="Column", choices=[], scale=2)
+                cat_vals       = gr.Dropdown(label="Include values",
+                                             choices=[], multiselect=True, scale=2)
+
+            gr.Markdown("#### Date Range Filter")
+            with gr.Row():
+                filter_date_col = gr.Dropdown(label="Date column", choices=[], scale=2)
+                date_start      = gr.Textbox(label="From (YYYY-MM-DD)",
+                                             placeholder="2009-12-01", scale=1)
+                date_end        = gr.Textbox(label="To (YYYY-MM-DD)",
+                                             placeholder="2010-12-31", scale=1)
+
+            filter_btn    = gr.Button("🔍  Apply Filters", variant="primary",
+                                      size="lg", elem_classes=["primary-btn"])
+            filter_status = gr.Textbox(interactive=False, show_label=False)
+            filtered_table = gr.Dataframe(label="Filtered Results", wrap=True)
+
+            filter_num_col.change(update_num_range,
+                [df_state, filter_num_col, filter_cat_col], [num_min, num_max, cat_vals])
+            filter_cat_col.change(update_num_range,
+                [df_state, filter_num_col, filter_cat_col], [num_min, num_max, cat_vals])
+            filter_btn.click(handle_filter,
+                [df_state, filter_num_col, num_min, num_max,
+                 filter_cat_col, cat_vals, filter_date_col, date_start, date_end],
+                [filtered_table, filter_status])
+
+        # ── Tab 4 ─────────────────────────────────────────────────────────
+        with gr.Tab("📊  Visualizations"):
+            gr.Markdown("### Charts & Graphs")
+            gr.Markdown("Select a chart type below, choose your columns, and click **Plot**.")
+
+            with gr.Tab("📈  Time Series"):
+                gr.Markdown("*Show how a value changes over time*")
+                with gr.Row():
+                    ts_date = gr.Dropdown(label="Date column", choices=[])
+                    ts_val  = gr.Dropdown(label="Value column", choices=[])
+                ts_btn  = gr.Button("📈  Plot Time Series", elem_classes=["primary-btn"])
+                ts_plot = gr.Plot(show_label=False)
+                ts_btn.click(lambda df, d, v: time_series_chart(df, d, v),
+                             [df_state, ts_date, ts_val], ts_plot)
+
+            with gr.Tab("📉  Distribution"):
+                gr.Markdown("*See how values are spread across a column*")
+                with gr.Row():
+                    dist_col  = gr.Dropdown(label="Numeric column", choices=[])
+                    dist_type = gr.Radio(["histogram", "box"], value="histogram", label="Chart type")
+                dist_btn  = gr.Button("📉  Plot Distribution", elem_classes=["secondary-btn"])
+                dist_plot = gr.Plot(show_label=False)
+                dist_btn.click(lambda df, c, t: distribution_chart(df, c, t),
+                               [df_state, dist_col, dist_type], dist_plot)
+
+            with gr.Tab("🏷️  Category"):
+                gr.Markdown("*Compare values across categories with your chosen aggregation*")
+                with gr.Row():
+                    cat_col_v = gr.Dropdown(label="Category column", choices=[])
+                    cat_val_v = gr.Dropdown(label="Value column",    choices=[])
+                    cat_agg   = gr.Radio(["sum","mean","count","median"],
+                                         value="sum", label="Aggregation")
+                cat_btn  = gr.Button("🏷️  Plot Category Chart", elem_classes=["success-btn"])
+                cat_plot = gr.Plot(show_label=False)
+                cat_btn.click(lambda df, c, v, a: category_chart(df, c, v, a),
+                              [df_state, cat_col_v, cat_val_v, cat_agg], cat_plot)
+
+            with gr.Tab("🔵  Scatter & Heatmap"):
+                gr.Markdown("*Find correlations between two numeric columns*")
+                with gr.Row():
+                    sc_x = gr.Dropdown(label="X column", choices=[])
+                    sc_y = gr.Dropdown(label="Y column", choices=[])
+                sc_plot = gr.Plot(show_label=False)
+                with gr.Row():
+                    sc_btn   = gr.Button("🔵  Plot Scatter",   elem_classes=["primary-btn"])
+                    heat_btn = gr.Button("🌡️  Plot Heatmap",  elem_classes=["danger-btn"])
+                sc_btn.click(lambda df, x, y: scatter_chart(df, x, y),
+                             [df_state, sc_x, sc_y], sc_plot)
+                heat_btn.click(lambda df: correlation_heatmap(df), [df_state], sc_plot)
+
+        # ── Tab 5 ─────────────────────────────────────────────────────────
+        with gr.Tab("💡  Insights"):
+            gr.Markdown("### Automated Insights")
+            gr.Markdown("Automatically discover top/bottom performers, anomalies, and trends.")
+            with gr.Row():
+                ins_val  = gr.Dropdown(label="Numeric column to analyse", choices=[])
+                ins_date = gr.Dropdown(label="Date column (optional)",    choices=[])
                 ins_n    = gr.Slider(label="Top / Bottom N", minimum=3, maximum=20, value=5, step=1)
-            ins_btn = gr.Button("Generate insights", variant="primary")
-            gr.Markdown("### Top performers")
-            top_table  = gr.Dataframe()
-            gr.Markdown("### Bottom performers")
-            bot_table  = gr.Dataframe()
-            gr.Markdown("### Anomalies detected")
-            anom_table = gr.Dataframe()
-            gr.Markdown("### Trend summary")
-            trend_text = gr.Textbox(interactive=False, lines=6)
+            ins_btn    = gr.Button("💡  Generate Insights", variant="primary",
+                                   size="lg", elem_classes=["primary-btn"])
+            top_table  = gr.Dataframe(label="🏆 Top Performers")
+            bot_table  = gr.Dataframe(label="⬇️ Bottom Performers")
+            anom_table = gr.Dataframe(label="⚠️ Anomalies Detected")
+            trend_text = gr.Textbox(label="📊 Trend Summary", lines=5, interactive=False)
             ins_btn.click(
-                handle_insights,
+                lambda df, v, d, n: generate_all_insights(df, v, d, int(n)),
                 [df_state, ins_val, ins_date, ins_n],
                 [top_table, bot_table, anom_table, trend_text],
             )
 
-        # ── Tab 6: Export ─────────────────────────────────────────────────
-        with gr.Tab("Export"):
-            gr.Markdown("### Export filtered data")
-            exp_csv_btn = gr.Button("Download filtered data as CSV")
-            csv_file    = gr.File(label="CSV download")
-            exp_csv_btn.click(handle_export_csv, [df_state], csv_file)
+        # ── Tab 6 ─────────────────────────────────────────────────────────
+        with gr.Tab("💾  Export"):
+            gr.Markdown("### Export Your Data & Charts")
 
-            gr.Markdown("### Export chart as PNG")
+            gr.Markdown("#### Download Filtered Data as CSV")
+            gr.Markdown("Downloads the currently loaded dataset as a CSV file.")
+            csv_file = gr.File(label="CSV file", show_label=False)
+            gr.Button("📥  Download CSV", variant="primary",
+                      elem_classes=["primary-btn"]).click(
+                lambda df: export_csv(df), [df_state], csv_file)
+
+            gr.Markdown("#### Download Chart as PNG")
+            gr.Markdown("Build a category chart and download it as an image.")
             with gr.Row():
                 exp_cat_col = gr.Dropdown(label="Category column", choices=[])
                 exp_val_col = gr.Dropdown(label="Value column",    choices=[])
-                exp_agg     = gr.Radio(["sum", "mean", "count", "median"], value="sum", label="Aggregation")
-            exp_chart_btn = gr.Button("Download chart as PNG")
-            chart_file    = gr.File(label="PNG / HTML download")
-            exp_chart_btn.click(
-                handle_export_chart,
-                [df_state, exp_cat_col, exp_val_col, exp_agg],
-                chart_file,
-            )
+                exp_agg     = gr.Radio(["sum","mean","count","median"],
+                                       value="sum", label="Aggregation")
+            chart_file = gr.File(label="Chart file", show_label=False)
+            gr.Button("🖼️  Download Chart PNG", variant="primary",
+                      elem_classes=["success-btn"]).click(
+                lambda df, c, v, a: export_chart(category_chart(df, c, v, a)),
+                [df_state, exp_cat_col, exp_val_col, exp_agg], chart_file)
 
-        # ── Wire load button ──────────────────────────────────────────────
-        _dd_outputs = [
+        # ── Wire everything ───────────────────────────────────────────────
+        _dd = [
             filter_num_col, filter_cat_col, filter_date_col,
-            ts_date, ts_val,
-            dist_col,
-            cat_col_v, cat_val_v,
-            sc_x, sc_y,
-            ins_val, ins_date,
-            exp_cat_col, exp_val_col,
+            ts_date, ts_val, dist_col,
+            cat_col_v, cat_val_v, sc_x, sc_y,
+            ins_val, ins_date, exp_cat_col, exp_val_col,
         ]
+        _out = [df_state, status_box, summary_box, preview_table]
 
-        load_btn.click(
-            fn=load_sample,
-            inputs=[sample_picker],
-            outputs=[df_state, upload_status, summary_box,
-                     gr.State(), gr.State(), gr.State(), preview_table],
-        )
-        load_btn.click(
-            fn=refresh_all_dropdowns,
-            inputs=[df_state],
-            outputs=_dd_outputs,
-        )
-        stats_btn.click(
-            fn=handle_profile,
-            inputs=[df_state],
-            outputs=[numeric_table, cat_table, missing_table, corr_table],
-        )
+        upload_btn.click(load_uploaded_file, [file_upload], _out).then(
+            refresh_dropdowns, [df_state], _dd)
+        sample_btn.click(load_sample, [sample_picker], _out).then(
+            refresh_dropdowns, [df_state], _dd)
+        stats_btn.click(handle_stats, [df_state],
+                        [numeric_table, cat_table, missing_table, corr_table])
 
     return demo
 
