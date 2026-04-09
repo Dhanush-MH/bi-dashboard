@@ -13,13 +13,14 @@ from visualizations import (
 from insights import generate_all_insights
 from utils import (
     export_csv, export_chart,
-    get_numeric_cols, get_categorical_cols, get_date_cols, df_info_text,
+    get_numeric_cols, get_categorical_cols, get_date_cols,
 )
 
 
 # ── Tab 1 helpers ─────────────────────────────────────────────────────────────
 
 def load_sample(filename):
+    """Load a file from the data/ folder without browser upload."""
     if not filename:
         return None, "No file selected.", "", gr.update(), gr.update(), gr.update(), pd.DataFrame()
     import types
@@ -40,6 +41,7 @@ def load_sample(filename):
 # ── Tab 2 helpers ─────────────────────────────────────────────────────────────
 
 def handle_profile(df):
+    """Generate statistics for all column types."""
     if df is None:
         return pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
     p = profile_data(df)
@@ -50,6 +52,7 @@ def handle_profile(df):
 # ── Tab 3 helpers ─────────────────────────────────────────────────────────────
 
 def update_filter_controls(df, num_col, cat_col):
+    """Refresh min/max and category choices when column selection changes."""
     ranges, uniques = get_column_ranges(df) if df is not None else ({}, {})
     min_upd = gr.update()
     max_upd = gr.update()
@@ -64,6 +67,7 @@ def update_filter_controls(df, num_col, cat_col):
 
 
 def handle_filter(df, num_col, num_min, num_max, cat_col, cat_vals, date_col, date_start, date_end):
+    """Apply numeric, categorical, and date filters to the DataFrame."""
     if df is None:
         return pd.DataFrame(), "No data loaded."
     filters = {}
@@ -81,30 +85,35 @@ def handle_filter(df, num_col, num_min, num_max, cat_col, cat_vals, date_col, da
 # ── Tab 4 helpers ─────────────────────────────────────────────────────────────
 
 def handle_timeseries(df, date_col, val_col):
+    """Plot time series chart."""
     if df is None or not date_col or not val_col:
         return None
     return time_series_chart(df, date_col, val_col)
 
 
 def handle_distribution(df, col, chart_type):
+    """Plot histogram or box plot."""
     if df is None or not col:
         return None
     return distribution_chart(df, col, chart_type)
 
 
 def handle_category(df, cat_col, val_col, agg):
+    """Plot category bar chart with aggregation."""
     if df is None or not cat_col or not val_col:
         return None
     return category_chart(df, cat_col, val_col, agg)
 
 
 def handle_scatter(df, x_col, y_col):
+    """Plot scatter chart."""
     if df is None or not x_col or not y_col:
         return None
     return scatter_chart(df, x_col, y_col)
 
 
 def handle_heatmap(df):
+    """Plot correlation heatmap."""
     if df is None:
         return None
     return correlation_heatmap(df)
@@ -113,6 +122,7 @@ def handle_heatmap(df):
 # ── Tab 5 helpers ─────────────────────────────────────────────────────────────
 
 def handle_insights(df, val_col, date_col, n):
+    """Generate top/bottom performers, anomalies, and trend summary."""
     if df is None or not val_col:
         return pd.DataFrame(), pd.DataFrame(), pd.DataFrame(), "Select a numeric column."
     top, bottom, anomalies, trend = generate_all_insights(df, val_col, date_col, int(n))
@@ -122,12 +132,14 @@ def handle_insights(df, val_col, date_col, n):
 # ── Tab 6 helpers ─────────────────────────────────────────────────────────────
 
 def handle_export_csv(df):
+    """Export DataFrame to CSV."""
     if df is None:
         return None
     return export_csv(df)
 
 
 def handle_export_chart(df, cat_col, val_col, agg):
+    """Export category chart as PNG or HTML."""
     if df is None or not cat_col or not val_col:
         return None
     fig = category_chart(df, cat_col, val_col, agg)
@@ -137,40 +149,41 @@ def handle_export_chart(df, cat_col, val_col, agg):
 # ── Shared dropdown refresh ───────────────────────────────────────────────────
 
 def refresh_all_dropdowns(df):
+    """Update all tab dropdowns after a dataset is loaded."""
     if df is None:
-        empty = gr.update(choices=[])
-        return (empty,) * 14
+        return (gr.update(choices=[]),) * 14
     nc = get_numeric_cols(df)
     cc = get_categorical_cols(df)
     dc = get_date_cols(df)
     return (
-        gr.update(choices=nc),           # filter_num_col
-        gr.update(choices=cc),           # filter_cat_col
-        gr.update(choices=dc),           # filter_date_col
-        gr.update(choices=dc),           # ts_date
-        gr.update(choices=nc),           # ts_val
-        gr.update(choices=nc),           # dist_col
-        gr.update(choices=cc),           # cat_col_v
-        gr.update(choices=nc),           # cat_val_v
-        gr.update(choices=nc),           # sc_x
-        gr.update(choices=nc),           # sc_y
-        gr.update(choices=nc),           # ins_val
-        gr.update(choices=dc),           # ins_date
-        gr.update(choices=cc),           # exp_cat_col
-        gr.update(choices=nc),           # exp_val_col
+        gr.update(choices=nc),
+        gr.update(choices=cc),
+        gr.update(choices=dc),
+        gr.update(choices=dc),
+        gr.update(choices=nc),
+        gr.update(choices=nc),
+        gr.update(choices=cc),
+        gr.update(choices=nc),
+        gr.update(choices=nc),
+        gr.update(choices=nc),
+        gr.update(choices=nc),
+        gr.update(choices=dc),
+        gr.update(choices=cc),
+        gr.update(choices=nc),
     )
 
 
 # ── Build UI ──────────────────────────────────────────────────────────────────
 
 def create_dashboard():
+    """Create and return the Gradio Blocks dashboard."""
     data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
     sample_files = sorted([
         f for f in os.listdir(data_dir)
         if f.endswith(('.csv', '.xlsx', '.xls'))
     ]) if os.path.exists(data_dir) else []
 
-            with gr.Blocks(title="BI Dashboard") as demo:
+    with gr.Blocks(title="BI Dashboard") as demo:
         gr.Markdown("# Business Intelligence Dashboard")
         df_state = gr.State(value=None)
 
@@ -181,7 +194,7 @@ def create_dashboard():
                 choices=sample_files,
                 value=sample_files[0] if sample_files else None,
             )
-            load_btn = gr.Button("Load Dataset", variant="primary")
+            load_btn     = gr.Button("Load Dataset", variant="primary")
             upload_status = gr.Textbox(label="Status", interactive=False)
             summary_box   = gr.Textbox(label="Dataset summary", lines=14, interactive=False)
             preview_table = gr.Dataframe(label="Data preview (first 50 rows)", wrap=True)
@@ -191,7 +204,7 @@ def create_dashboard():
             stats_btn = gr.Button("Generate statistics", variant="primary")
             gr.Markdown("### Numeric statistics")
             numeric_table = gr.Dataframe(label="Numeric columns")
-            gr.Markdown("### Categorical sample (top values)")
+            gr.Markdown("### Categorical sample")
             cat_table     = gr.Dataframe(label="Categorical")
             gr.Markdown("### Missing values")
             missing_table = gr.Dataframe(label="Missing value report")
@@ -217,11 +230,10 @@ def create_dashboard():
                 date_start      = gr.Textbox(label="From (YYYY-MM-DD)", placeholder="2009-12-01")
                 date_end        = gr.Textbox(label="To   (YYYY-MM-DD)", placeholder="2010-12-31")
 
-            filter_btn    = gr.Button("Apply filters", variant="primary")
-            filter_status = gr.Textbox(label="Row count", interactive=False)
+            filter_btn     = gr.Button("Apply filters", variant="primary")
+            filter_status  = gr.Textbox(label="Row count", interactive=False)
             filtered_table = gr.Dataframe(label="Filtered data (first 500 rows)", wrap=True)
 
-            # update min/max and category choices when column selection changes
             filter_num_col.change(
                 fn=update_filter_controls,
                 inputs=[df_state, filter_num_col, filter_cat_col],
@@ -242,7 +254,6 @@ def create_dashboard():
 
         # ── Tab 4: Visualizations ─────────────────────────────────────────
         with gr.Tab("Visualizations"):
-
             gr.Markdown("### Time series")
             with gr.Row():
                 ts_date = gr.Dropdown(label="Date column", choices=[])
@@ -276,8 +287,8 @@ def create_dashboard():
                 sc_btn   = gr.Button("Plot scatter")
                 heat_btn = gr.Button("Plot correlation heatmap")
             sc_plot = gr.Plot()
-            sc_btn.click(handle_scatter,  [df_state, sc_x, sc_y], sc_plot)
-            heat_btn.click(handle_heatmap, [df_state],             sc_plot)
+            sc_btn.click(handle_scatter,   [df_state, sc_x, sc_y], sc_plot)
+            heat_btn.click(handle_heatmap, [df_state],              sc_plot)
 
         # ── Tab 5: Insights ───────────────────────────────────────────────
         with gr.Tab("Insights"):
@@ -314,9 +325,13 @@ def create_dashboard():
                 exp_agg     = gr.Radio(["sum", "mean", "count", "median"], value="sum", label="Aggregation")
             exp_chart_btn = gr.Button("Download chart as PNG")
             chart_file    = gr.File(label="PNG / HTML download")
-            exp_chart_btn.click(handle_export_chart, [df_state, exp_cat_col, exp_val_col, exp_agg], chart_file)
+            exp_chart_btn.click(
+                handle_export_chart,
+                [df_state, exp_cat_col, exp_val_col, exp_agg],
+                chart_file,
+            )
 
-        # ── Wire load button to refresh ALL dropdowns ─────────────────────
+        # ── Wire load button ──────────────────────────────────────────────
         _dd_outputs = [
             filter_num_col, filter_cat_col, filter_date_col,
             ts_date, ts_val,
@@ -330,14 +345,14 @@ def create_dashboard():
         load_btn.click(
             fn=load_sample,
             inputs=[sample_picker],
-            outputs=[df_state, upload_status, summary_box, gr.State(), gr.State(), gr.State(), preview_table],
+            outputs=[df_state, upload_status, summary_box,
+                     gr.State(), gr.State(), gr.State(), preview_table],
         )
         load_btn.click(
             fn=refresh_all_dropdowns,
             inputs=[df_state],
             outputs=_dd_outputs,
         )
-
         stats_btn.click(
             fn=handle_profile,
             inputs=[df_state],
