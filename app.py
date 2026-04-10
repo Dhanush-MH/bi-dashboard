@@ -71,7 +71,14 @@ textarea:focus, input:focus {
 footer { display:none !important; }
 """
 
-# ── Loaders ───────────────────────────────────────────────────────────────────
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+def numbered(df):
+    """Add a # serial number column as the first column."""
+    out = df.reset_index(drop=True).copy()
+    out.insert(0, '#', range(1, len(out) + 1))
+    return out
+
 
 def load_uploaded_file(file):
     if file is None:
@@ -79,19 +86,7 @@ def load_uploaded_file(file):
     df, msg = load_data(file)
     if df is None:
         return None, f"❌ {msg}", "", pd.DataFrame()
-    return df, f"✅ {msg}", get_summary(df), df.head(50)
-
-
-def load_sample(filename):
-    if not filename:
-        return None, "⚠️ Please select a sample file.", "", pd.DataFrame()
-    import types
-    data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
-    fake = types.SimpleNamespace(name=os.path.join(data_dir, filename))
-    df, msg = load_data(fake)
-    if df is None:
-        return None, f"❌ {msg}", "", pd.DataFrame()
-    return df, f"✅ {msg}", get_summary(df), df.head(50)
+    return df, f"✅ {msg}", get_summary(df), numbered(df.head(50))
 
 
 def refresh_dropdowns(df):
@@ -144,77 +139,45 @@ def handle_filter(df, num_col, num_min, num_max, cat_col, cat_vals, date_col, da
     if date_col and date_start and date_end:
         filters[date_col] = ('date', date_start, date_end)
     filtered = apply_filters(df, filters)
-    return filtered.head(500), f"✅ Showing {len(filtered):,} of {len(df):,} rows"
+    return numbered(filtered.head(500)), f"✅ Showing {len(filtered):,} of {len(df):,} rows"
 
 
 # ── UI ────────────────────────────────────────────────────────────────────────
 
 def create_dashboard():
-    data_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
-    sample_files = sorted([
-        f for f in os.listdir(data_dir)
-        if f.endswith(('.csv', '.xlsx', '.xls'))
-    ]) if os.path.exists(data_dir) else []
-
     with gr.Blocks(css=CSS, title="BI Dashboard") as demo:
 
         gr.HTML("""
         <div style="
             background: linear-gradient(135deg, #1e1b4b 0%, #312e81 40%, #4f46e5 70%, #7c3aed 100%);
-            padding: 28px 36px;
-            border-radius: 16px;
-            margin-bottom: 8px;
-            display: flex;
-            align-items: center;
-            gap: 24px;
+            padding: 28px 36px; border-radius: 16px; margin-bottom: 8px;
+            display: flex; align-items: center; gap: 24px;
             box-shadow: 0 8px 32px rgba(79,70,229,0.4);
         ">
-            <!-- Logo mark -->
             <div style="flex-shrink:0;">
-                <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <!-- Outer ring -->
+                <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
                     <circle cx="32" cy="32" r="30" stroke="rgba(255,255,255,0.15)" stroke-width="2"/>
-                    <!-- Bar chart bars -->
                     <rect x="10" y="38" width="8" height="14" rx="2" fill="#a5b4fc"/>
                     <rect x="22" y="28" width="8" height="24" rx="2" fill="#818cf8"/>
                     <rect x="34" y="20" width="8" height="32" rx="2" fill="#6366f1"/>
                     <rect x="46" y="30" width="8" height="22" rx="2" fill="#4f46e5"/>
-                    <!-- Trend line -->
                     <polyline points="14,36 26,26 38,18 50,28"
                         stroke="#f0abfc" stroke-width="2.5"
                         stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-                    <!-- Trend dots -->
                     <circle cx="14" cy="36" r="3" fill="#f0abfc"/>
                     <circle cx="26" cy="26" r="3" fill="#f0abfc"/>
                     <circle cx="38" cy="18" r="3" fill="#f0abfc"/>
                     <circle cx="50" cy="28" r="3" fill="#f0abfc"/>
                 </svg>
             </div>
-            <!-- Text block -->
             <div>
-                <div style="
-                    font-family: 'Inter', sans-serif;
-                    font-size: 1.9rem;
-                    font-weight: 800;
-                    color: #ffffff;
-                    letter-spacing: -0.5px;
-                    line-height: 1.1;
-                ">Business Intelligence Dashboard</div>
-                <div style="
-                    font-family: 'Inter', sans-serif;
-                    font-size: 0.95rem;
-                    color: #c7d2fe;
-                    margin-top: 6px;
-                    font-weight: 400;
-                    letter-spacing: 0.3px;
-                ">
-                    Upload · Explore · Visualize · Export
-                </div>
-                <div style="
-                    display: flex;
-                    gap: 10px;
-                    margin-top: 12px;
-                ">
+                <div style="font-family:'Inter',sans-serif;font-size:1.9rem;font-weight:800;
+                            color:#ffffff;letter-spacing:-0.5px;line-height:1.1;">
+                    Business Intelligence Dashboard</div>
+                <div style="font-family:'Inter',sans-serif;font-size:0.95rem;color:#c7d2fe;
+                            margin-top:6px;font-weight:400;letter-spacing:0.3px;">
+                    Upload · Explore · Visualize · Export</div>
+                <div style="display:flex;gap:10px;margin-top:12px;">
                     <span style="background:rgba(255,255,255,0.15);color:#e0e7ff;
                                  padding:3px 10px;border-radius:20px;font-size:0.75rem;
                                  font-weight:600;letter-spacing:0.5px;">ANALYTICS</span>
@@ -231,7 +194,7 @@ def create_dashboard():
 
         df_state = gr.State(value=None)
 
-        # ── Tab 1 ─────────────────────────────────────────────────────────
+        # ── Tab 1: Upload ─────────────────────────────────────────────────
         with gr.Tab("📁  Upload Data"):
             gr.Markdown("### Upload Your Dataset")
             file_upload = gr.File(
@@ -239,20 +202,8 @@ def create_dashboard():
                 file_types=[".csv", ".xlsx", ".xls"],
                 elem_classes=["upload-box"],
             )
-            with gr.Row():
-                upload_btn = gr.Button("🚀  Load My File", variant="primary",
-                                       size="lg", elem_classes=["primary-btn"])
-
-            gr.Markdown("### — or choose a built-in sample —")
-            with gr.Row():
-                sample_picker = gr.Dropdown(
-                    choices=sample_files,
-                    value=sample_files[0] if sample_files else None,
-                    label="📋  Sample datasets",
-                    scale=4,
-                )
-                sample_btn = gr.Button("📥  Load Sample", variant="secondary",
-                                       elem_classes=["secondary-btn"], scale=1)
+            upload_btn = gr.Button("🚀  Load My File", variant="primary",
+                                   size="lg", elem_classes=["primary-btn"])
 
             gr.Markdown("### Status")
             status_box = gr.Textbox(interactive=False, show_label=False,
@@ -267,19 +218,24 @@ def create_dashboard():
 
             gr.Markdown("### Data Preview")
             with gr.Row():
-                preview_n = gr.Slider(label="Number of rows to preview", minimum=5, maximum=100, value=50, step=5)
-                preview_pos = gr.Radio(["First N rows", "Last N rows"], value="First N rows", label="Show")
+                preview_n   = gr.Slider(label="Number of rows", minimum=5,
+                                        maximum=100, value=50, step=5)
+                preview_pos = gr.Radio(["First N rows", "Last N rows"],
+                                       value="First N rows", label="Show")
             preview_table = gr.Dataframe(wrap=True, show_label=False)
-            preview_btn = gr.Button("🔄 Refresh Preview", elem_classes=["secondary-btn"])
+            preview_btn   = gr.Button("🔄  Refresh Preview",
+                                      elem_classes=["secondary-btn"])
 
             def refresh_preview(df, n, pos):
                 if df is None:
                     return pd.DataFrame()
-                return df.head(int(n)) if pos == "First N rows" else df.tail(int(n))
+                subset = df.head(int(n)) if pos == "First N rows" else df.tail(int(n))
+                return numbered(subset)
 
-            preview_btn.click(refresh_preview, [df_state, preview_n, preview_pos], preview_table)
+            preview_btn.click(refresh_preview,
+                              [df_state, preview_n, preview_pos], preview_table)
 
-        # ── Tab 2 ─────────────────────────────────────────────────────────
+        # ── Tab 2: Statistics ─────────────────────────────────────────────
         with gr.Tab("📈  Statistics"):
             gr.Markdown("### Statistical Profile")
             gr.Markdown("Click below to generate a full statistical analysis of your loaded dataset.")
@@ -294,7 +250,7 @@ def create_dashboard():
             gr.Markdown("### Correlation Matrix")
             corr_table    = gr.Dataframe(show_label=False)
 
-        # ── Tab 3 ─────────────────────────────────────────────────────────
+        # ── Tab 3: Filter ─────────────────────────────────────────────────
         with gr.Tab("🔍  Filter & Explore"):
             gr.Markdown("### Filter Your Data")
             gr.Markdown("Set filters below and click **Apply** to narrow down the dataset.")
@@ -319,9 +275,9 @@ def create_dashboard():
                 date_end        = gr.Textbox(label="To (YYYY-MM-DD)",
                                              placeholder="2010-12-31", scale=1)
 
-            filter_btn    = gr.Button("🔍  Apply Filters", variant="primary",
-                                      size="lg", elem_classes=["primary-btn"])
-            filter_status = gr.Textbox(interactive=False, show_label=False)
+            filter_btn     = gr.Button("🔍  Apply Filters", variant="primary",
+                                       size="lg", elem_classes=["primary-btn"])
+            filter_status  = gr.Textbox(interactive=False, show_label=False)
             filtered_table = gr.Dataframe(label="Filtered Results", wrap=True)
 
             filter_num_col.change(update_num_range,
@@ -333,15 +289,15 @@ def create_dashboard():
                  filter_cat_col, cat_vals, filter_date_col, date_start, date_end],
                 [filtered_table, filter_status])
 
-        # ── Tab 4 ─────────────────────────────────────────────────────────
+        # ── Tab 4: Visualizations ─────────────────────────────────────────
         with gr.Tab("📊  Visualizations"):
             gr.Markdown("### Charts & Graphs")
-            gr.Markdown("Select a chart type below, choose your columns, and click **Plot**.")
+            gr.Markdown("Select a chart type, choose your columns, and click **Plot**.")
 
             with gr.Tab("📈  Time Series"):
                 gr.Markdown("*Show how a value changes over time*")
                 with gr.Row():
-                    ts_date = gr.Dropdown(label="Date column", choices=[])
+                    ts_date = gr.Dropdown(label="Date column",  choices=[])
                     ts_val  = gr.Dropdown(label="Value column", choices=[])
                 ts_btn  = gr.Button("📈  Plot Time Series", elem_classes=["primary-btn"])
                 ts_plot = gr.Plot(show_label=False)
@@ -363,7 +319,7 @@ def create_dashboard():
                 with gr.Row():
                     cat_col_v = gr.Dropdown(label="Category column", choices=[])
                     cat_val_v = gr.Dropdown(label="Value column",    choices=[])
-                    cat_agg   = gr.Radio(["sum","mean","count","median"],
+                    cat_agg   = gr.Radio(["sum", "mean", "count", "median"],
                                          value="sum", label="Aggregation")
                 cat_btn  = gr.Button("🏷️  Plot Category Chart", elem_classes=["success-btn"])
                 cat_plot = gr.Plot(show_label=False)
@@ -377,20 +333,21 @@ def create_dashboard():
                     sc_y = gr.Dropdown(label="Y column", choices=[])
                 sc_plot = gr.Plot(show_label=False)
                 with gr.Row():
-                    sc_btn   = gr.Button("🔵  Plot Scatter",   elem_classes=["primary-btn"])
-                    heat_btn = gr.Button("🌡️  Plot Heatmap",  elem_classes=["danger-btn"])
+                    sc_btn   = gr.Button("🔵  Plot Scatter",  elem_classes=["primary-btn"])
+                    heat_btn = gr.Button("🌡️  Plot Heatmap", elem_classes=["danger-btn"])
                 sc_btn.click(lambda df, x, y: scatter_chart(df, x, y),
                              [df_state, sc_x, sc_y], sc_plot)
                 heat_btn.click(lambda df: correlation_heatmap(df), [df_state], sc_plot)
 
-        # ── Tab 5 ─────────────────────────────────────────────────────────
+        # ── Tab 5: Insights ───────────────────────────────────────────────
         with gr.Tab("💡  Insights"):
             gr.Markdown("### Automated Insights")
             gr.Markdown("Automatically discover top/bottom performers, anomalies, and trends.")
             with gr.Row():
                 ins_val  = gr.Dropdown(label="Numeric column to analyse", choices=[])
                 ins_date = gr.Dropdown(label="Date column (optional)",    choices=[])
-                ins_n    = gr.Slider(label="Top / Bottom N", minimum=3, maximum=20, value=5, step=1)
+                ins_n    = gr.Slider(label="Top / Bottom N",
+                                     minimum=3, maximum=20, value=5, step=1)
             ins_btn    = gr.Button("💡  Generate Insights", variant="primary",
                                    size="lg", elem_classes=["primary-btn"])
             top_table  = gr.Dataframe(label="🏆 Top Performers")
@@ -403,25 +360,25 @@ def create_dashboard():
                 [top_table, bot_table, anom_table, trend_text],
             )
 
-        # ── Tab 6 ─────────────────────────────────────────────────────────
+        # ── Tab 6: Export ─────────────────────────────────────────────────
         with gr.Tab("💾  Export"):
             gr.Markdown("### Export Your Data & Charts")
 
-            gr.Markdown("#### Download Filtered Data as CSV")
+            gr.Markdown("#### Download Data as CSV")
             gr.Markdown("Downloads the currently loaded dataset as a CSV file.")
-            csv_file = gr.File(label="CSV file", show_label=False)
+            csv_file = gr.File(show_label=False)
             gr.Button("📥  Download CSV", variant="primary",
                       elem_classes=["primary-btn"]).click(
                 lambda df: export_csv(df), [df_state], csv_file)
 
             gr.Markdown("#### Download Chart as PNG")
-            gr.Markdown("Build a category chart and download it as an image.")
+            gr.Markdown("Builds a category chart and downloads it as an image.")
             with gr.Row():
                 exp_cat_col = gr.Dropdown(label="Category column", choices=[])
                 exp_val_col = gr.Dropdown(label="Value column",    choices=[])
-                exp_agg     = gr.Radio(["sum","mean","count","median"],
+                exp_agg     = gr.Radio(["sum", "mean", "count", "median"],
                                        value="sum", label="Aggregation")
-            chart_file = gr.File(label="Chart file", show_label=False)
+            chart_file = gr.File(show_label=False)
             gr.Button("🖼️  Download Chart PNG", variant="primary",
                       elem_classes=["success-btn"]).click(
                 lambda df, c, v, a: export_chart(category_chart(df, c, v, a)),
@@ -437,8 +394,6 @@ def create_dashboard():
         _out = [df_state, status_box, summary_box, preview_table]
 
         upload_btn.click(load_uploaded_file, [file_upload], _out).then(
-            refresh_dropdowns, [df_state], _dd)
-        sample_btn.click(load_sample, [sample_picker], _out).then(
             refresh_dropdowns, [df_state], _dd)
         stats_btn.click(handle_stats, [df_state],
                         [numeric_table, cat_table, missing_table, corr_table])
