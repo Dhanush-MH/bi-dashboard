@@ -13,82 +13,45 @@ from visualizations import (
 from insights import generate_all_insights
 from utils import export_csv, export_chart, get_numeric_cols, get_categorical_cols, get_date_cols
 
-# ── CSS ───────────────────────────────────────────────────────────────────────
-
 CSS = """
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
 * { font-family: 'Inter', sans-serif !important; }
-
-h3 { font-size: 1.05rem !important; font-weight: 700 !important;
-     color: #4f46e5 !important; margin: 20px 0 8px !important;
-     padding-left: 10px !important;
-     border-left: 4px solid #6366f1 !important; }
-
-h4 { font-size: 0.95rem !important; font-weight: 600 !important;
-     color: #6366f1 !important; margin: 14px 0 6px !important; }
-
-.tab-nav button { font-weight: 600 !important; font-size: 0.9rem !important;
-                  padding: 10px 18px !important; }
-.tab-nav button.selected { border-bottom: 3px solid #6366f1 !important;
-                            color: #6366f1 !important; }
-
-.primary-btn button { background: linear-gradient(135deg,#6366f1,#8b5cf6) !important;
-                      color:#fff !important; font-weight:700 !important;
-                      border-radius:10px !important; border:none !important;
-                      box-shadow:0 4px 15px rgba(99,102,241,0.4) !important; }
-.secondary-btn button { background: linear-gradient(135deg,#0ea5e9,#38bdf8) !important;
-                        color:#fff !important; font-weight:700 !important;
-                        border-radius:10px !important; border:none !important;
+h3 { font-size:1.05rem !important; font-weight:700 !important; color:#4f46e5 !important;
+     margin:20px 0 8px !important; padding-left:10px !important;
+     border-left:4px solid #6366f1 !important; }
+h4 { font-size:0.95rem !important; font-weight:600 !important;
+     color:#6366f1 !important; margin:14px 0 6px !important; }
+.tab-nav button { font-weight:600 !important; font-size:0.9rem !important; padding:10px 18px !important; }
+.tab-nav button.selected { border-bottom:3px solid #6366f1 !important; color:#6366f1 !important; }
+.primary-btn button   { background:linear-gradient(135deg,#6366f1,#8b5cf6) !important; color:#fff !important;
+                        font-weight:700 !important; border-radius:10px !important; border:none !important;
+                        box-shadow:0 4px 15px rgba(99,102,241,0.4) !important; }
+.secondary-btn button { background:linear-gradient(135deg,#0ea5e9,#38bdf8) !important; color:#fff !important;
+                        font-weight:700 !important; border-radius:10px !important; border:none !important;
                         box-shadow:0 4px 15px rgba(14,165,233,0.35) !important; }
-.danger-btn button { background: linear-gradient(135deg,#f43f5e,#fb7185) !important;
-                     color:#fff !important; font-weight:700 !important;
-                     border-radius:10px !important; border:none !important;
-                     box-shadow:0 4px 15px rgba(244,63,94,0.35) !important; }
-.success-btn button { background: linear-gradient(135deg,#10b981,#34d399) !important;
-                      color:#fff !important; font-weight:700 !important;
-                      border-radius:10px !important; border:none !important;
-                      box-shadow:0 4px 15px rgba(16,185,129,0.35) !important; }
-
+.danger-btn button    { background:linear-gradient(135deg,#f43f5e,#fb7185) !important; color:#fff !important;
+                        font-weight:700 !important; border-radius:10px !important; border:none !important;
+                        box-shadow:0 4px 15px rgba(244,63,94,0.35) !important; }
+.success-btn button   { background:linear-gradient(135deg,#10b981,#34d399) !important; color:#fff !important;
+                        font-weight:700 !important; border-radius:10px !important; border:none !important;
+                        box-shadow:0 4px 15px rgba(16,185,129,0.35) !important; }
 label { font-weight:600 !important; color:#374151 !important; font-size:0.88rem !important; }
 .gradio-container { max-width:1200px !important; margin:0 auto !important; }
-
-textarea, input[type=text], input[type=number] {
-    border-radius:8px !important; border:1.5px solid #e5e7eb !important; }
-textarea:focus, input:focus {
-    border-color:#6366f1 !important;
-    box-shadow:0 0 0 3px rgba(99,102,241,0.15) !important; }
-
-.summary-box textarea {
-    font-family:'Courier New',monospace !important;
-    font-size:12.5px !important; line-height:1.85 !important;
-    background:#0f172a !important; color:#e2e8f0 !important;
-    border-radius:10px !important; padding:18px !important; }
-
-.upload-box { border:2px dashed #6366f1 !important;
-              border-radius:12px !important; background:#f5f3ff !important; }
-
-#status-box textarea {
-    font-size: 1rem !important;
-    font-weight: 600 !important;
-    border-radius: 10px !important;
-    border: 2px solid #e5e7eb !important;
-    padding: 12px 16px !important;
-    min-height: 52px !important;
-    background: #f8fafc !important;
-}
-#status-box textarea:not(:placeholder-shown) {
-    border-color: #6366f1 !important;
-    background: #f5f3ff !important;
-}
-
+textarea, input[type=text], input[type=number] { border-radius:8px !important; border:1.5px solid #e5e7eb !important; }
+textarea:focus, input:focus { border-color:#6366f1 !important; box-shadow:0 0 0 3px rgba(99,102,241,0.15) !important; }
+.summary-box textarea { font-family:'Courier New',monospace !important; font-size:12.5px !important;
+                        line-height:1.85 !important; background:#0f172a !important; color:#e2e8f0 !important;
+                        border-radius:10px !important; padding:18px !important; }
+.upload-box { border:2px dashed #6366f1 !important; border-radius:12px !important; background:#f5f3ff !important; }
+#status-box textarea { font-size:1rem !important; font-weight:600 !important;
+                       border-radius:10px !important; border:2px solid #e5e7eb !important;
+                       padding:12px 16px !important; min-height:52px !important; background:#f8fafc !important; }
 footer { display:none !important; }
 """
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 def numbered(df):
-    """Add a # serial number column as the first column."""
     out = df.reset_index(drop=True).copy()
     out.insert(0, '#', range(1, len(out) + 1))
     return out
@@ -99,12 +62,12 @@ def load_uploaded_file(file):
         return None, "⚠️ No file selected. Please upload a CSV or Excel file.", "", pd.DataFrame()
     name = file.name.lower()
     if not (name.endswith('.csv') or name.endswith('.xlsx') or name.endswith('.xls')):
-        return None, f"❌ Unsupported file type: '{os.path.basename(file.name)}'. Please upload a .csv, .xlsx, or .xls file.", "", pd.DataFrame()
+        return None, f"❌ Unsupported file: '{os.path.basename(file.name)}'. Use .csv, .xlsx, or .xls", "", pd.DataFrame()
     df, msg = load_data(file)
     if df is None:
-        return None, f"❌ Failed to load file: {msg}", "", pd.DataFrame()
+        return None, f"❌ Failed to load: {msg}", "", pd.DataFrame()
     if df.empty:
-        return None, "❌ The file appears to be empty. Please upload a file with data.", "", pd.DataFrame()
+        return None, "❌ File is empty. Please upload a file with data.", "", pd.DataFrame()
     if len(df.columns) < 2:
         return None, "❌ File has fewer than 2 columns. Please upload a proper dataset.", "", pd.DataFrame()
     return df, f"✅ {msg}", get_summary(df), numbered(df.head(50))
@@ -166,15 +129,13 @@ def handle_filter(df, num_col, num_min, num_max, cat_col, cat_vals, date_col, da
 # ── UI ────────────────────────────────────────────────────────────────────────
 
 def create_dashboard():
-    with gr.Blocks(css=CSS, title="BI Dashboard") as demo:
+    with gr.Blocks(title="BI Dashboard") as demo:
 
         gr.HTML("""
-        <div style="
-            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 40%, #4f46e5 70%, #7c3aed 100%);
-            padding: 28px 36px; border-radius: 16px; margin-bottom: 8px;
-            display: flex; align-items: center; gap: 24px;
-            box-shadow: 0 8px 32px rgba(79,70,229,0.4);
-        ">
+        <div style="background:linear-gradient(135deg,#1e1b4b 0%,#312e81 40%,#4f46e5 70%,#7c3aed 100%);
+                    padding:28px 36px;border-radius:16px;margin-bottom:8px;
+                    display:flex;align-items:center;gap:24px;
+                    box-shadow:0 8px 32px rgba(79,70,229,0.4);">
             <div style="flex-shrink:0;">
                 <svg width="64" height="64" viewBox="0 0 64 64" fill="none">
                     <circle cx="32" cy="32" r="30" stroke="rgba(255,255,255,0.15)" stroke-width="2"/>
@@ -182,9 +143,8 @@ def create_dashboard():
                     <rect x="22" y="28" width="8" height="24" rx="2" fill="#818cf8"/>
                     <rect x="34" y="20" width="8" height="32" rx="2" fill="#6366f1"/>
                     <rect x="46" y="30" width="8" height="22" rx="2" fill="#4f46e5"/>
-                    <polyline points="14,36 26,26 38,18 50,28"
-                        stroke="#f0abfc" stroke-width="2.5"
-                        stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                    <polyline points="14,36 26,26 38,18 50,28" stroke="#f0abfc" stroke-width="2.5"
+                              stroke-linecap="round" stroke-linejoin="round" fill="none"/>
                     <circle cx="14" cy="36" r="3" fill="#f0abfc"/>
                     <circle cx="26" cy="26" r="3" fill="#f0abfc"/>
                     <circle cx="38" cy="18" r="3" fill="#f0abfc"/>
@@ -193,21 +153,17 @@ def create_dashboard():
             </div>
             <div>
                 <div style="font-family:'Inter',sans-serif;font-size:1.9rem;font-weight:800;
-                            color:#ffffff;letter-spacing:-0.5px;line-height:1.1;">
+                            color:#fff;letter-spacing:-0.5px;line-height:1.1;">
                     Business Intelligence Dashboard</div>
                 <div style="font-family:'Inter',sans-serif;font-size:0.95rem;color:#c7d2fe;
-                            margin-top:6px;font-weight:400;letter-spacing:0.3px;">
-                    Upload · Explore · Visualize · Export</div>
+                            margin-top:6px;font-weight:400;">Upload · Explore · Visualize · Export</div>
                 <div style="display:flex;gap:10px;margin-top:12px;">
-                    <span style="background:rgba(255,255,255,0.15);color:#e0e7ff;
-                                 padding:3px 10px;border-radius:20px;font-size:0.75rem;
-                                 font-weight:600;letter-spacing:0.5px;">ANALYTICS</span>
-                    <span style="background:rgba(255,255,255,0.15);color:#e0e7ff;
-                                 padding:3px 10px;border-radius:20px;font-size:0.75rem;
-                                 font-weight:600;letter-spacing:0.5px;">DATA SCIENCE</span>
-                    <span style="background:rgba(255,255,255,0.15);color:#e0e7ff;
-                                 padding:3px 10px;border-radius:20px;font-size:0.75rem;
-                                 font-weight:600;letter-spacing:0.5px;">INSIGHTS</span>
+                    <span style="background:rgba(255,255,255,0.15);color:#e0e7ff;padding:3px 10px;
+                                 border-radius:20px;font-size:0.75rem;font-weight:600;">ANALYTICS</span>
+                    <span style="background:rgba(255,255,255,0.15);color:#e0e7ff;padding:3px 10px;
+                                 border-radius:20px;font-size:0.75rem;font-weight:600;">DATA SCIENCE</span>
+                    <span style="background:rgba(255,255,255,0.15);color:#e0e7ff;padding:3px 10px;
+                                 border-radius:20px;font-size:0.75rem;font-weight:600;">INSIGHTS</span>
                 </div>
             </div>
         </div>
@@ -215,7 +171,7 @@ def create_dashboard():
 
         df_state = gr.State(value=None)
 
-        # ── Tab 1: Upload ─────────────────────────────────────────────────
+        # ── Tab 1 ─────────────────────────────────────────────────────────
         with gr.Tab("📁  Upload Data"):
             gr.Markdown("### Upload Your Dataset")
             file_upload = gr.File(
@@ -224,35 +180,23 @@ def create_dashboard():
                 elem_classes=["upload-box"],
             )
             with gr.Row():
-                upload_btn  = gr.Button("🚀  Load My File", variant="primary",
-                                        size="lg", elem_classes=["primary-btn"], scale=4)
-                cancel_btn  = gr.Button("✕  Cancel", variant="stop",
-                                        size="lg", elem_classes=["danger-btn"], scale=1)
-
-            def cancel_upload():
-                return None, "⚠️ Upload cancelled.", "", pd.DataFrame(), None
-
-            cancel_btn.click(
-                fn=cancel_upload,
-                inputs=[],
-                outputs=[df_state, status_box, summary_box, preview_table, file_upload],
-                cancels=[upload_btn.click],
-            )
+                upload_btn = gr.Button("🚀  Load My File", variant="primary",
+                                       size="lg", elem_classes=["primary-btn"], scale=4)
+                cancel_btn = gr.Button("✕  Cancel", variant="stop",
+                                       size="lg", elem_classes=["danger-btn"], scale=1)
 
             gr.Markdown("### Status")
             status_box = gr.Textbox(
-                interactive=False,
-                show_label=False,
-                placeholder="Upload a file to see status here...",
-                lines=2,
+                interactive=False, show_label=False, lines=2,
                 elem_id="status-box",
+                placeholder="Upload a file and click Load — status will appear here...",
             )
 
             gr.Markdown("### Dataset Overview")
             summary_box = gr.Textbox(
                 lines=13, interactive=False, show_label=False,
                 elem_classes=["summary-box"],
-                placeholder="Dataset summary will appear here...",
+                placeholder="Dataset summary will appear here after loading...",
             )
 
             gr.Markdown("### Data Preview")
@@ -262,8 +206,7 @@ def create_dashboard():
                 preview_pos = gr.Radio(["First N rows", "Last N rows"],
                                        value="First N rows", label="Show")
             preview_table = gr.Dataframe(wrap=True, show_label=False)
-            preview_btn   = gr.Button("🔄  Refresh Preview",
-                                      elem_classes=["secondary-btn"])
+            preview_btn   = gr.Button("🔄  Refresh Preview", elem_classes=["secondary-btn"])
 
             def refresh_preview(df, n, pos):
                 if df is None:
@@ -271,10 +214,18 @@ def create_dashboard():
                 subset = df.head(int(n)) if pos == "First N rows" else df.tail(int(n))
                 return numbered(subset)
 
+            def cancel_upload():
+                return None, "⚠️ Upload cancelled.", "", pd.DataFrame(), None
+
             preview_btn.click(refresh_preview,
                               [df_state, preview_n, preview_pos], preview_table)
+            cancel_btn.click(
+                fn=cancel_upload,
+                inputs=[],
+                outputs=[df_state, status_box, summary_box, preview_table, file_upload],
+            )
 
-        # ── Tab 2: Statistics ─────────────────────────────────────────────
+        # ── Tab 2 ─────────────────────────────────────────────────────────
         with gr.Tab("📈  Statistics"):
             gr.Markdown("### Statistical Profile")
             gr.Markdown("Click below to generate a full statistical analysis of your loaded dataset.")
@@ -289,23 +240,20 @@ def create_dashboard():
             gr.Markdown("### Correlation Matrix")
             corr_table    = gr.Dataframe(show_label=False)
 
-        # ── Tab 3: Filter ─────────────────────────────────────────────────
+        # ── Tab 3 ─────────────────────────────────────────────────────────
         with gr.Tab("🔍  Filter & Explore"):
             gr.Markdown("### Filter Your Data")
             gr.Markdown("Set filters below and click **Apply** to narrow down the dataset.")
-
             gr.Markdown("#### Numeric Range Filter")
             with gr.Row():
                 filter_num_col = gr.Dropdown(label="Column", choices=[], scale=2)
                 num_min        = gr.Number(label="Min value", value=0, scale=1)
                 num_max        = gr.Number(label="Max value", value=100, scale=1)
-
             gr.Markdown("#### Category Filter")
             with gr.Row():
                 filter_cat_col = gr.Dropdown(label="Column", choices=[], scale=2)
                 cat_vals       = gr.Dropdown(label="Include values",
                                              choices=[], multiselect=True, scale=2)
-
             gr.Markdown("#### Date Range Filter")
             with gr.Row():
                 filter_date_col = gr.Dropdown(label="Date column", choices=[], scale=2)
@@ -313,7 +261,6 @@ def create_dashboard():
                                              placeholder="2009-12-01", scale=1)
                 date_end        = gr.Textbox(label="To (YYYY-MM-DD)",
                                              placeholder="2010-12-31", scale=1)
-
             filter_btn     = gr.Button("🔍  Apply Filters", variant="primary",
                                        size="lg", elem_classes=["primary-btn"])
             filter_status  = gr.Textbox(interactive=False, show_label=False)
@@ -328,7 +275,7 @@ def create_dashboard():
                  filter_cat_col, cat_vals, filter_date_col, date_start, date_end],
                 [filtered_table, filter_status])
 
-        # ── Tab 4: Visualizations ─────────────────────────────────────────
+        # ── Tab 4 ─────────────────────────────────────────────────────────
         with gr.Tab("📊  Visualizations"):
             gr.Markdown("### Charts & Graphs")
             gr.Markdown("Select a chart type, choose your columns, and click **Plot**.")
@@ -378,15 +325,14 @@ def create_dashboard():
                              [df_state, sc_x, sc_y], sc_plot)
                 heat_btn.click(lambda df: correlation_heatmap(df), [df_state], sc_plot)
 
-        # ── Tab 5: Insights ───────────────────────────────────────────────
+        # ── Tab 5 ─────────────────────────────────────────────────────────
         with gr.Tab("💡  Insights"):
             gr.Markdown("### Automated Insights")
             gr.Markdown("Automatically discover top/bottom performers, anomalies, and trends.")
             with gr.Row():
                 ins_val  = gr.Dropdown(label="Numeric column to analyse", choices=[])
                 ins_date = gr.Dropdown(label="Date column (optional)",    choices=[])
-                ins_n    = gr.Slider(label="Top / Bottom N",
-                                     minimum=3, maximum=20, value=5, step=1)
+                ins_n    = gr.Slider(label="Top / Bottom N", minimum=3, maximum=20, value=5, step=1)
             ins_btn    = gr.Button("💡  Generate Insights", variant="primary",
                                    size="lg", elem_classes=["primary-btn"])
             top_table  = gr.Dataframe(label="🏆 Top Performers")
@@ -399,19 +345,15 @@ def create_dashboard():
                 [top_table, bot_table, anom_table, trend_text],
             )
 
-        # ── Tab 6: Export ─────────────────────────────────────────────────
+        # ── Tab 6 ─────────────────────────────────────────────────────────
         with gr.Tab("💾  Export"):
             gr.Markdown("### Export Your Data & Charts")
-
             gr.Markdown("#### Download Data as CSV")
-            gr.Markdown("Downloads the currently loaded dataset as a CSV file.")
             csv_file = gr.File(show_label=False)
             gr.Button("📥  Download CSV", variant="primary",
                       elem_classes=["primary-btn"]).click(
                 lambda df: export_csv(df), [df_state], csv_file)
-
             gr.Markdown("#### Download Chart as PNG")
-            gr.Markdown("Builds a category chart and downloads it as an image.")
             with gr.Row():
                 exp_cat_col = gr.Dropdown(label="Category column", choices=[])
                 exp_val_col = gr.Dropdown(label="Value column",    choices=[])
@@ -442,4 +384,4 @@ def create_dashboard():
 
 if __name__ == "__main__":
     demo = create_dashboard()
-    demo.launch(theme=gr.themes.Soft())
+    demo.launch(theme=gr.themes.Soft(), css=CSS)
