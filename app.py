@@ -68,6 +68,20 @@ textarea:focus, input:focus {
 .upload-box { border:2px dashed #6366f1 !important;
               border-radius:12px !important; background:#f5f3ff !important; }
 
+#status-box textarea {
+    font-size: 1rem !important;
+    font-weight: 600 !important;
+    border-radius: 10px !important;
+    border: 2px solid #e5e7eb !important;
+    padding: 12px 16px !important;
+    min-height: 52px !important;
+    background: #f8fafc !important;
+}
+#status-box textarea:not(:placeholder-shown) {
+    border-color: #6366f1 !important;
+    background: #f5f3ff !important;
+}
+
 footer { display:none !important; }
 """
 
@@ -82,10 +96,17 @@ def numbered(df):
 
 def load_uploaded_file(file):
     if file is None:
-        return None, "⚠️ Please upload a file first.", "", pd.DataFrame()
+        return None, "⚠️ No file selected. Please upload a CSV or Excel file.", "", pd.DataFrame()
+    name = file.name.lower()
+    if not (name.endswith('.csv') or name.endswith('.xlsx') or name.endswith('.xls')):
+        return None, f"❌ Unsupported file type: '{os.path.basename(file.name)}'. Please upload a .csv, .xlsx, or .xls file.", "", pd.DataFrame()
     df, msg = load_data(file)
     if df is None:
-        return None, f"❌ {msg}", "", pd.DataFrame()
+        return None, f"❌ Failed to load file: {msg}", "", pd.DataFrame()
+    if df.empty:
+        return None, "❌ The file appears to be empty. Please upload a file with data.", "", pd.DataFrame()
+    if len(df.columns) < 2:
+        return None, "❌ File has fewer than 2 columns. Please upload a proper dataset.", "", pd.DataFrame()
     return df, f"✅ {msg}", get_summary(df), numbered(df.head(50))
 
 
@@ -202,12 +223,30 @@ def create_dashboard():
                 file_types=[".csv", ".xlsx", ".xls"],
                 elem_classes=["upload-box"],
             )
-            upload_btn = gr.Button("🚀  Load My File", variant="primary",
-                                   size="lg", elem_classes=["primary-btn"])
+            with gr.Row():
+                upload_btn  = gr.Button("🚀  Load My File", variant="primary",
+                                        size="lg", elem_classes=["primary-btn"], scale=4)
+                cancel_btn  = gr.Button("✕  Cancel", variant="stop",
+                                        size="lg", elem_classes=["danger-btn"], scale=1)
+
+            def cancel_upload():
+                return None, "⚠️ Upload cancelled.", "", pd.DataFrame(), None
+
+            cancel_btn.click(
+                fn=cancel_upload,
+                inputs=[],
+                outputs=[df_state, status_box, summary_box, preview_table, file_upload],
+                cancels=[upload_btn.click],
+            )
 
             gr.Markdown("### Status")
-            status_box = gr.Textbox(interactive=False, show_label=False,
-                                    placeholder="Status will appear here after loading...")
+            status_box = gr.Textbox(
+                interactive=False,
+                show_label=False,
+                placeholder="Upload a file to see status here...",
+                lines=2,
+                elem_id="status-box",
+            )
 
             gr.Markdown("### Dataset Overview")
             summary_box = gr.Textbox(
