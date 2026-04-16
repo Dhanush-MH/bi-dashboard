@@ -163,9 +163,15 @@ def apply_filters(df, filters: dict):
             continue
         if isinstance(val, tuple) and len(val) == 3 and val[0] == 'date':
             try:
-                start = pd.to_datetime(val[1])
-                end   = pd.to_datetime(val[2])
-                col_dt = pd.to_datetime(filtered[col])
+                s, e = str(val[1]).strip(), str(val[2]).strip()
+                # accept year only e.g. "2014" → "2014-01-01" / "2014-12-31"
+                if len(s) == 4 and s.isdigit():
+                    s = f"{s}-01-01"
+                if len(e) == 4 and e.isdigit():
+                    e = f"{e}-12-31"
+                start  = pd.to_datetime(s, dayfirst=False)
+                end    = pd.to_datetime(e, dayfirst=False) + pd.Timedelta(days=1) - pd.Timedelta(seconds=1)
+                col_dt = pd.to_datetime(filtered[col], errors='coerce')
                 filtered = filtered[(col_dt >= start) & (col_dt <= end)]
             except Exception:
                 pass
